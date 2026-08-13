@@ -1,4 +1,4 @@
-use std::{iter::Map, path::Path};
+use std::{collections::HashMap, fs::{self, File}, io::Read, iter::Map, path::{self, Path}};
 use wasm_bindgen::prelude::*;
 use web_sys::*;
 
@@ -26,7 +26,7 @@ const WIDTH: i32 = 32;
 const HEIGHT: i32 = 32;
 
 #[wasm_bindgen]
-pub fn update(gatinho: Neko) {
+pub fn update(_gatinho: Neko) {
 
 }
 
@@ -43,7 +43,7 @@ pub fn fetch_w_dims() -> Result<(i32, i32), String> {
         Some(w) => w,
         None => return Err(String::from("Failed to fetch window information")),
     };
-    
+
     let width = window.inner_width()
         .map_err(to_str)?
         .as_f64()
@@ -55,40 +55,39 @@ pub fn fetch_w_dims() -> Result<(i32, i32), String> {
         .unwrap_or(0.0) as i32;
 
     Ok((width, height))
-    //Ok((width, height))
-
 }
-/*
-Operator ?: 
-1. If Ok, unwraps value and continues execution
-2. If Err, Stop function and return err to caller
-Ok_or_else:
-1. My function needs to return a Result, but i have an option,
-converts it to Result, if some, Ok, if None, Err
-map_err:
-1. Mapping values to another value, in this case, mapping Err to a String
-unwrap_or() Apenas um valor padrao  caso conversion falhe, nao retorna erro apenas valor
-*/
 
-/* DEFAULT: Spawns olny one cat at the top of the screen */
-
-
-//Map that MAPS STRING to PATH MAYBE??
-#[wasm_bindgen]
-pub fn load_sprites() -> Result<String, Err> {
+pub fn load_sprites() -> Result<HashMap<String, String>, String> {
     let sprites = Path::new("/assets");
 
-    let sprites_iterator = match sprites.read_dir() {
-        Ok(it) => it,
-        Err(e) => return Err(String::from("ERROR: unable to read assets directory"))
-    };
+    let sprite_dir = sprites.read_dir()
+        .map_err(|e| e.to_string())?;
 
-    for sprite in sprites_iterator {
+    let mut sprite_map: HashMap<String, String> = HashMap::new();
 
+    for sprite_entry in sprite_dir {
+        let entry = sprite_entry
+            .map_err(|e| format!("Failed to read diretory entry: {}", e))?;
+        
+        let path = entry.path();
+
+        if !path.is_file() {
+            continue;
+        }
+
+        let contents = fs::read_to_string(&path)
+            .map_err(|e| format!("Failed to read file: {:?}: {}", path, e))?;
+
+        let filename = path
+            .file_stem()
+            .and_then(|stem| stem.to_str())
+            .ok_or_else(|| format!("Invalid filename: {:?}", path))?
+            .to_string();
+
+        sprite_map.insert(filename, contents);
     }
 
-
-    Ok(String::from("Sprites Loaded"))
+    Ok(sprite_map)
 }
 
 #[wasm_bindgen]
